@@ -499,12 +499,14 @@ select{color-scheme:dark}
 <!-- ── SEASON MODAL ── -->
 <div class="mov" id="seasm">
   <div class="modal" style="width:340px">
-    <div class="mhdr"><h2>새 시즌 추가</h2><button class="btn sm g" onclick="cm('seasm')">✕</button></div>
+    <div class="mhdr"><h2 id="seasmt">시즌 추가</h2><button class="btn sm g" onclick="cm('seasm')">✕</button></div>
     <div class="mbody" style="display:flex;flex-direction:column;gap:12px">
-      <div class="f"><label>시즌명</label><input type="text" id="nsn" placeholder="27SS"></div>
-      <div class="f"><label>설명</label><input type="text" id="nsd" placeholder="2027 Spring/Summer"></div>
+      <div class="f"><label>시즌명</label><input type="text" id="seasn" placeholder="27SS"></div>
+      <div class="f"><label>설명</label><input type="text" id="seasd" placeholder="2027 Spring/Summer"></div>
+      <div class="f"><label>아이콘</label><input type="text" id="seasi" placeholder="🍂" style="width:80px"></div>
     </div>
-    <div class="mfoot"><button class="btn sm" onclick="cm('seasm')">취소</button><button class="btn p sm" onclick="addSeason()">추가</button></div>
+    <div id="seasdel" style="display:none;padding:0 20px 8px"><button class="btn sm" style="background:var(--red);color:#fff;width:100%" onclick="delSeas()">🗑 이 시즌 삭제</button></div>
+    <div class="mfoot"><button class="btn sm" onclick="cm('seasm')">취소</button><button class="btn p sm" onclick="confSeas()">저장</button></div>
   </div>
 </div>
 
