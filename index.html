@@ -511,6 +511,22 @@ select{color-scheme:dark}
   </div>
 </div>
 
+<!-- ── BULK EDIT MODAL ── -->
+<div class="mov" id="bulkm">
+  <div class="modal" style="width:400px;max-width:96vw">
+    <div class="mhdr"><h2 id="bulkm-t">일괄 수정</h2><button class="btn sm g" onclick="cm('bulkm')">✕</button></div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:14px;color:var(--t2)">값을 고른 항목만 선택한 스타일 전체에 적용돼요. "변경 안 함"은 그대로 둡니다.</div>
+      <div class="f"><label>담당자</label><select id="bm-member"></select></div>
+      <div class="f"><label>실장님</label><select id="bm-manager"></select></div>
+      <div class="f"><label>공장</label><select id="bm-factory"></select></div>
+      <div class="f"><label>브랜드</label><select id="bm-brand"></select></div>
+      <div class="f"><label>진행 상태</label><select id="bm-status"></select></div>
+    </div>
+    <div class="mfoot"><button class="btn sm" onclick="cm('bulkm')">취소</button><button class="btn p sm" onclick="applyBulk()">적용</button></div>
+  </div>
+</div>
+
 <!-- ── COPY STYLE MODAL ── -->
 <div class="mov" id="csm">
   <div class="modal" style="width:380px;max-width:96vw">
@@ -1096,6 +1112,7 @@ function setSy(v){document.getElementById('sdot').className='sdot'+(v?' sy':fbOk
 // ROUTER
 // ══════════════════════════
 let view='home',season=null,sk='style',sd=1;
+let bulkMode=false;const bulkSel=new Set();
 let pSeas=null,pSid=null,pTab='info';
 let efid=null,dgSrc=null,qcN=4;
 
@@ -1188,6 +1205,7 @@ function renderTb(){
     <select id="sfm" onchange="renderContent()"><option value="">전체 실장님</option></select>
     <select id="sffc" onchange="renderContent()"><option value="">전체 공장</option></select>
     <select id="svw" onchange="renderContent()" style="flex:none;min-width:75px"><option value="table">테이블</option><option value="board">보드</option></select>
+    <button class="btn sm" id="bulkbtn" onclick="toggleBulk()" style="flex:none;white-space:nowrap">${bulkMode?'✓ 일괄 수정 중':'☑ 일괄 수정'}</button>
   </div>`;
   updateTbOptions();
 }
@@ -1304,6 +1322,7 @@ function renderSeason(){
     </div>`).join('')}</div>`;
   } else {
     const vc=DB.cols;
+    window._bulkVisible=rows.map(s=>s.id);
     // 그룹핑 모드: 그룹 키 칼럼 제외하고 나머지만 표시
     const visibleCols=isGrouped?vc.filter(c=>c.k!==sk):vc;
     const ths=visibleCols.map((c,i)=>`<th draggable="true"
@@ -1354,7 +1373,7 @@ function renderSeason(){
         return`
           <tbody>
             <tr>
-              <td colspan="${visibleCols.length+1}" style="background:var(--bg2);padding:10px 16px;border-bottom:1px solid var(--b);border-top:2px solid var(--b2)">
+              <td colspan="${visibleCols.length+2}" style="background:var(--bg2);padding:10px 16px;border-bottom:1px solid var(--b);border-top:2px solid var(--b2)">
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                   <span style="font-size:20px;font-weight:800;color:var(--t0);letter-spacing:.01em;display:flex;align-items:center;gap:6px">
                     ${sk==='factory'?`${(()=>{const f=DB.factories.find(x=>fn(x.id)===gv||x.name===gv);return f?`<span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;background:${f.color||'#e74c3c'};font-size:9px">🏭</span>`:''})()}`:''}${gv}
@@ -1372,17 +1391,17 @@ function renderSeason(){
                 </div>
               </td>
             </tr>
-            ${gRows.map(s=>`<tr onclick="openPanel('${season}','${s.id}')">${tdr(s)}</tr>`).join('')}
+            ${gRows.map(s=>`<tr data-bid="${s.id}" ${bulkMode&&bulkSel.has(s.id)?'style="background:rgba(61,143,110,.18)"':''} onclick="rowClick('${s.id}')">${bulkMode?bulkTd(s):''}${tdr(s)}</tr>`).join('')}
           </tbody>`;
       }).join('');
       main=`<div class="tw"><table style="min-width:100%">
-        <thead><tr>${ths}</tr></thead>
+        <thead><tr>${bulkMode?bulkTh():''}${ths}</tr></thead>
         ${groupBlocks||'<tbody><tr><td colspan="99" style="text-align:center;padding:28px;color:var(--t2)">결과 없음</td></tr></tbody>'}
       </table></div>`;
     } else {
       main=`<div class="tw"><table style="min-width:100%">
-        <thead><tr>${ths}</tr></thead>
-        <tbody>${rows.length?rows.map(s=>`<tr onclick="openPanel('${season}','${s.id}')">${tdr(s)}</tr>`).join(''):'<tr><td colspan="99" style="text-align:center;padding:28px;color:var(--t2)">결과 없음</td></tr>'}</tbody>
+        <thead><tr>${bulkMode?bulkTh():''}${ths}</tr></thead>
+        <tbody>${rows.length?rows.map(s=>`<tr data-bid="${s.id}" ${bulkMode&&bulkSel.has(s.id)?'style="background:rgba(61,143,110,.18)"':''} onclick="rowClick('${s.id}')">${bulkMode?bulkTd(s):''}${tdr(s)}</tr>`).join(''):'<tr><td colspan="99" style="text-align:center;padding:28px;color:var(--t2)">결과 없음</td></tr>'}</tbody>
       </table></div>`;
     }
   }
@@ -1394,6 +1413,7 @@ function renderSeason(){
     <div class="sc"><div class="sl">입고완료</div><div class="sv">${done}건</div></div>
   </div>
 
+  ${bulkMode?bulkBar():''}
   <div class="sbs">
   <span style="font-size:17px;color:var(--t3);margin-right:4px">${isGrouped?'그룹:':'정렬:'}</span>
   ${sbts}
@@ -3441,6 +3461,67 @@ function saveMember(){
     }
   });
   sdb();cm('memberm');toast('저장됨');
+}
+
+// ── 일괄 수정 ──
+function bulkTh(){const vis=window._bulkVisible||[];const all=vis.length>0&&vis.every(id=>bulkSel.has(id));return`<th style="width:38px;min-width:38px;text-align:center"><input type="checkbox" id="bulk-all" ${all?'checked':''} onclick="event.stopPropagation();bulkAll(this.checked)" style="width:16px;height:16px;cursor:pointer"></th>`;}
+function bulkTd(s){return`<td style="text-align:center" onclick="event.stopPropagation();bulkToggle('${s.id}')"><input type="checkbox" class="bulk-cb" ${bulkSel.has(s.id)?'checked':''} style="width:16px;height:16px;cursor:pointer;pointer-events:none"></td>`;}
+function bulkBar(){return`<div id="bulk-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--ac);border-radius:8px;padding:8px 12px;margin:8px 0">
+  <b style="color:var(--al)">☑ 일괄 수정</b>
+  <span id="bulk-cnt" style="font-family:var(--mono)">${bulkSel.size}개 선택</span>
+  <button class="btn p sm" onclick="openBulkM()">선택 항목 수정</button>
+  <button class="btn sm" onclick="bulkAll(true)">현재 목록 전체 선택</button>
+  <button class="btn sm" onclick="bulkClear()">선택 해제</button>
+  <button class="btn sm" onclick="toggleBulk()">완료</button>
+</div>`;}
+function toggleBulk(){
+  bulkMode=!bulkMode;bulkSel.clear();
+  const b=document.getElementById('bulkbtn');if(b)b.textContent=bulkMode?'✓ 일괄 수정 중':'☑ 일괄 수정';
+  renderContent();
+}
+function rowClick(id){if(bulkMode)bulkToggle(id);else openPanel(season,id);}
+function bulkRefresh(){
+  document.querySelectorAll('tr[data-bid]').forEach(tr=>{const on=bulkSel.has(tr.dataset.bid);tr.style.background=on?'rgba(61,143,110,.18)':'';const cb=tr.querySelector('.bulk-cb');if(cb)cb.checked=on;});
+  const n=document.getElementById('bulk-cnt');if(n)n.textContent=bulkSel.size+'개 선택';
+  const vis=window._bulkVisible||[];const a=document.getElementById('bulk-all');if(a)a.checked=vis.length>0&&vis.every(id=>bulkSel.has(id));
+}
+function bulkToggle(id){if(bulkSel.has(id))bulkSel.delete(id);else bulkSel.add(id);bulkRefresh();}
+function bulkAll(on){(window._bulkVisible||[]).forEach(id=>{if(on)bulkSel.add(id);else bulkSel.delete(id);});bulkRefresh();}
+function bulkClear(){bulkSel.clear();bulkRefresh();}
+function openBulkM(){
+  if(!bulkSel.size){toast('먼저 스타일을 선택해주세요');return;}
+  const keep='<option value="">변경 안 함</option>',clr='<option value="__clear__">— 비우기 —</option>';
+  const esc=v=>String(v).replace(/"/g,'&quot;');
+  const mk=(id,list)=>{document.getElementById(id).innerHTML=keep+list.map(v=>`<option value="${esc(v)}">${v}</option>`).join('')+clr;};
+  mk('bm-member',DB.members||[]);
+  mk('bm-manager',DB.managers||[]);
+  const brands=[...new Set([...(DB.brands||[]),...Object.values(DB.styles).flat().map(s=>s.brand).filter(Boolean)])];
+  mk('bm-brand',brands);
+  document.getElementById('bm-factory').innerHTML=keep+(DB.factories||[]).map(f=>`<option value="${f.id}">${f.name}</option>`).join('')+clr;
+  document.getElementById('bm-status').innerHTML=keep+SL.map(s=>`<option value="${s}">${s}</option>`).join('');
+  document.getElementById('bulkm-t').textContent=`일괄 수정 (${bulkSel.size}개 선택)`;
+  om('bulkm');
+}
+function applyBulk(){
+  const v=id=>document.getElementById(id)?.value||'';
+  const ch={member:v('bm-member'),manager:v('bm-manager'),factory:v('bm-factory'),brand:v('bm-brand'),status:v('bm-status')};
+  const keys=Object.keys(ch).filter(k=>ch[k]!=='');
+  if(!keys.length){toast('바꿀 항목을 선택해주세요');return;}
+  const list=(DB.styles[season]||[]).filter(s=>bulkSel.has(s.id));
+  if(!list.length){toast('선택된 스타일이 없어요');return;}
+  const lbl={member:'담당자',manager:'실장님',factory:'공장',brand:'브랜드',status:'진행 상태'};
+  if(!confirm(`선택한 ${list.length}개 스타일의 ${keys.map(k=>lbl[k]).join(', ')}을(를) 변경할까요?`))return;
+  list.forEach(s=>{
+    keys.forEach(k=>{
+      const val=ch[k]==='__clear__'?'':ch[k];
+      if(k==='status'){const from=s.status;if(from!==val){s.status=val;(s.memo=s.memo||[]).push({type:'status',from,to:val,ts:new Date().toLocaleString('ko-KR'),id:'a'+Date.now()+Math.random().toString(36).slice(2,5)});}}
+      else s[k]=val;
+    });
+    s.updated=td();
+  });
+  cm('bulkm');bulkSel.clear();
+  sdbFull();renderNav();renderContent();
+  toast(`${list.length}개 스타일 수정됨`);
 }
 
 // ── 스타일 복사 ──
