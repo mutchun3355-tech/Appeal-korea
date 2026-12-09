@@ -459,6 +459,7 @@ select{color-scheme:dark}
     <div class="pbody" id="pbody"></div>
     <div class="pfooter">
       <button class="btn d sm" onclick="delStyle()">삭제</button>
+      <button class="btn sm" onclick="openCopyStyle()">📋 복사</button>
       <button class="btn sm" onclick="closePanel()">닫기</button>
       <button class="btn p sm" onclick="saveStyle()">저장</button>
     </div>
@@ -507,6 +508,20 @@ select{color-scheme:dark}
     </div>
     <div id="seasdel" style="display:none;padding:0 20px 8px"><button class="btn sm" style="background:var(--red);color:#fff;width:100%" onclick="delSeas()">🗑 이 시즌 삭제</button></div>
     <div class="mfoot"><button class="btn sm" onclick="cm('seasm')">취소</button><button class="btn p sm" onclick="confSeas()">저장</button></div>
+  </div>
+</div>
+
+<!-- ── COPY STYLE MODAL ── -->
+<div class="mov" id="csm">
+  <div class="modal" style="width:380px;max-width:96vw">
+    <div class="mhdr"><h2>스타일 복사</h2><button class="btn sm g" onclick="cm('csm')">✕</button></div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:14px;color:var(--t2)" id="csm-src"></div>
+      <div class="f"><label>새 STYLE NO. *</label><input type="text" id="csm-name" placeholder="새 스타일 번호" onkeydown="if(event.key==='Enter'&&!event.isComposing)confCopyStyle()"></div>
+      <div class="f"><label>복사할 시즌</label><select id="csm-seas"></select></div>
+      <div style="font-size:13px;color:var(--t2);line-height:1.5">작업지시서·사진·QC·생산현황 등 모든 내용이 그대로 복사되고 스타일 번호만 바뀝니다. 메모는 복사 기록만 남습니다.</div>
+    </div>
+    <div class="mfoot"><button class="btn sm" onclick="cm('csm')">취소</button><button class="btn p sm" onclick="confCopyStyle()">복사</button></div>
   </div>
 </div>
 
@@ -3426,6 +3441,34 @@ function saveMember(){
     }
   });
   sdb();cm('memberm');toast('저장됨');
+}
+
+// ── 스타일 복사 ──
+function openCopyStyle(){
+  const s=gS(pSeas,pSid);if(!s)return;
+  document.getElementById('csm-src').textContent='원본: '+(s.style||'-')+(s.brand?' · '+s.brand:'');
+  document.getElementById('csm-name').value='';
+  document.getElementById('csm-seas').innerHTML=(DB.seasons||[]).map(x=>`<option value="${x.id}" ${x.id===pSeas?'selected':''}>${x.name}</option>`).join('');
+  om('csm');
+  setTimeout(()=>document.getElementById('csm-name')?.focus(),50);
+}
+function confCopyStyle(){
+  const src=gS(pSeas,pSid);if(!src)return;
+  const name=document.getElementById('csm-name')?.value?.trim();
+  const sn=document.getElementById('csm-seas')?.value||pSeas;
+  if(!name){toast('새 스타일 번호를 입력해주세요');return;}
+  if((DB.styles[sn]||[]).some(x=>(x.style||'').trim().toLowerCase()===name.toLowerCase())){toast('이미 같은 스타일 번호가 있어요');return;}
+  const item=JSON.parse(JSON.stringify(src));
+  item.id='s'+Date.now();
+  item.style=name;
+  item.updated=td();
+  item.memo=[{type:'auto',text:`'${src.style}'에서 복사됨`,ts:new Date().toLocaleString('ko-KR'),id:'a'+Date.now()}];
+  (DB.styles[sn]=DB.styles[sn]||[]).unshift(item);
+  cm('csm');
+  sdbFull();
+  renderNav();renderContent();
+  openPanel(sn,item.id);
+  toast(`'${name}' 복사됨`);
 }
 
 // ── 새 스타일 등록 ──
